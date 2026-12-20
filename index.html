@@ -158,6 +158,20 @@ label.f{display:grid;gap:3px;font-size:12px;color:var(--ink-2)}
 .bdet>summary{list-style:none;cursor:pointer}.bdet>summary::-webkit-details-marker{display:none}.bdet[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}.bdet .bbody{border:1px solid var(--line);border-top:0;border-radius:0 0 var(--r) var(--r);padding:8px;display:grid;gap:8px}.lnk{border:0;background:none;padding:0;cursor:pointer;font:inherit;text-decoration:underline}
 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:6px 9px;border-radius:5px;z-index:20;max-width:260px}
 details>summary{cursor:pointer;color:var(--accent);font-size:12.5px}
+.fstg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.fstg>div{background:var(--surface-2);border-radius:var(--r);padding:9px 11px;display:grid;gap:1px;color:var(--ink-2)}
+.fstg>div b{font-size:21px;color:var(--ink)}
+.fstg>div.has{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}.fstg>div.has b{color:var(--accent)}
+.fstg>div.ok{background:var(--green-bg);color:var(--green)}.fstg>div.ok b{color:var(--green)}
+.fbar{display:inline-flex;gap:3px;vertical-align:middle}.fbar i{height:6px;border-radius:2px;background:var(--line)}.fbar i.on{background:var(--accent)}
+.fprog{display:grid;gap:6px}.fprog>div{display:grid;gap:5px;text-align:center;font-size:12px;color:var(--muted)}.fprog i{height:8px;border-radius:3px;background:var(--line)}
+.fprog .on i{background:var(--accent)}.fprog .on{color:var(--accent)}.fprog .cur{font-weight:700}
+.finfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;border-top:1px solid var(--line);padding-top:10px;font-size:13px}
+.frform{border:1px solid var(--manual-line);border-radius:var(--r);padding:12px;display:grid;gap:10px;background:var(--surface)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.ftl{display:grid;align-content:start;gap:14px;border-left:2px solid var(--line);margin-left:6px;padding-left:16px}
+.ftl>div{position:relative;font-size:13px;line-height:1.55}.ftl>div>i{position:absolute;left:-22px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--line-2)}
+.ftl>div>i.b{background:var(--accent)}.ftl>div>i.r{background:var(--red)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:var(--r);font-size:13px;z-index:30}
 @media (max-width:640px){ body{padding-inline:10px} .brand .tag{display:none} .brand h1{font-size:16px} .bar{gap:8px} .panel{padding:12px} .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .kpi .v{font-size:18px} .grid2{grid-template-columns:minmax(0,1fr)} th,td{padding:5px 7px} .tabs button{padding:8px 9px 9px} .status{font-size:11.5px} .alert{grid-template-columns:auto minmax(0,1fr) auto}  .brow{grid-template-columns:72px 1fr 70px} .kpi .v{font-size:19px} .stub input{width:128px} }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -239,7 +253,7 @@ details>summary{cursor:pointer;color:var(--accent);font-size:12.5px}
   var CHUNK = 40000; // 一个格子实测最多 5 万字，留余量
   var COLS = {
     lab: '存档-打单', wl: '存档-Wavelink', trk: '存档-718', who: '存档-仓库发货',
-    note: '存档-跟进备注', spec: '存档-特殊情况', upl: '存档-上传记录', meta: '存档-设置'
+    note: '存档-跟进备注', spec: '存档-特殊情况', upl: '存档-上传记录', meta: '存档-设置', frt: '存档-大货在途'
   };
   var LEDT = '余额台账';
   var PN = { HYE: 'HYE', TS: 'Timestar', WT: '万通', RK: '如铠', HC: '海承' };
@@ -293,7 +307,7 @@ details>summary{cursor:pointer;color:var(--accent);font-size:12.5px}
     return page(undefined);
   }
   function loadCol(col) {
-    var t = T[COLS[col]]; var f = t.f;
+    var t = T[COLS[col]]; if (!t) return Promise.resolve(); var f = t.f;
     return allRecords(t.table).then(function (recs) {
       var parts = {};
       recs.forEach(function (r) {
@@ -400,9 +414,10 @@ details>summary{cursor:pointer;color:var(--accent);font-size:12.5px}
       return withTimeout(base.getTableMetaList(), 10000).catch(function () { throw new Error('没有在飞书多维表格里打开：请在多维表格右上角“插件 → 自定义插件”里打开'); });
     }).then(function () {
       var arch = [['键', 'T'], ['日期', 'T'], ['分片', 'T'], ['数据', 'T'], ['更新时间', 'T']];
-      return seq(Object.keys(COLS), function (c) { return ensureTable(COLS[c], arch); })
+      return seq(Object.keys(COLS).filter(function (c) { return c !== 'frt'; }), function (c) { return ensureTable(COLS[c], arch); })
         .then(function () { return ensureTable(LEDT, [['键', 'T']].concat(LEDF.map(function (x) { return [x[0], x[2]]; }))); })
-        .catch(function (e) { throw new Error('建表失败（需要这个多维表格的编辑权限）：' + (e && e.message || e)); });
+        .catch(function (e) { throw new Error('建表失败（需要这个多维表格的编辑权限）：' + (e && e.message || e)); })
+        .then(function () { return ensureTable(COLS.frt, arch).catch(function (e) { window.FRT_ERR = '「存档-大货在途」建不了（需要可管理权限）：' + (e && e.message || e); console.warn(window.FRT_ERR); }); });
     }).then(function () {
       // 余额台账：主字段“键”自动用 平台_日期
       return reloadAll();
@@ -1395,7 +1410,7 @@ const today = (() => { const t = new Date(); return t.getFullYear() + '-' + Stri
 const nowStr = () => { const t = new Date(); return today + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ':00'; };
 
 // ---------------- store ----------------
-const S = { db: null, dl: null, mode: 'loading', cache: { lab: {}, wl: {}, trk: {}, led: {}, who: {}, note: {}, spec: {}, meta: {}, upl: {} } };
+const S = { db: null, dl: null, mode: 'loading', cache: { lab: {}, wl: {}, trk: {}, led: {}, who: {}, note: {}, spec: {}, meta: {}, upl: {}, frt: {} } };
 const COLS = ['lab', 'wl', 'trk', 'led', 'who'];
 let READY = null; // 数据库读取完成前的保存要等它，否则会被读取结果覆盖
 async function initStore() {
@@ -1420,7 +1435,7 @@ async function loadAll() {
     S.cache[c] = {}; snap.docs.forEach((d) => { S.cache[c][d.id] = d.data(); });
     if (snap.size >= 1000) capped = true;
   }
-  for (const c of ['note', 'spec']) {
+  for (const c of ['note', 'spec', 'frt']) {
     const snap = await S.db.collection(c).limit(1000).get();
     S.cache[c] = {}; snap.docs.forEach((d) => { S.cache[c][d.id] = d.data(); });
   }
@@ -1468,17 +1483,18 @@ function computeAlerts() {
 }
 
 // ---------------- tabs ----------------
-const TABS = [['home', '概览'], ['upload', '上传数据'], ['recon', '交单核对'], ['online', '上线率'], ['price', '面单均价'], ['ledger', '余额核对'], ['sum', '周 / 区间汇总'], ['set', '设置']];
+const TABS = [['home', '概览'], ['upload', '上传数据'], ['recon', '交单核对'], ['online', '上线率'], ['price', '面单均价'], ['ledger', '余额核对'], ['sum', '周 / 区间汇总'], ['frt', '大货在途'], ['set', '设置']];
 function renderTabs() {
   const cnt = {};
   if (AL) AL.list.forEach((a) => { if (a.sev !== 'yellow') cnt[a.tab] = (cnt[a.tab] || 0) + 1; });
+  try { const n = frFlagged(); if (n) cnt.frt = n; } catch (e) {}
   $('#tabs').innerHTML = TABS.map(([k, t]) => '<button role="tab" data-tab="' + k + '" aria-selected="' + (TAB === k) + '">' + t + (cnt[k] ? '<span class="cnt">' + cnt[k] + '</span>' : '') + '</button>').join('');
 }
 function go(tab) { TAB = tab; try { localStorage.setItem('dz-tab', tab); } catch (e) {} render(); window.scrollTo(0, 0); }
 function render() {
   renderTabs();
   $('#dSel').value = D || '';
-  const V = { home: vHome, upload: vUpload, recon: vRecon, online: vOnline, price: vPrice, ledger: vLedger, sum: vSum, set: vSet }[TAB];
+  const V = { home: vHome, upload: vUpload, recon: vRecon, online: vOnline, price: vPrice, ledger: vLedger, sum: vSum, frt: vFrt, set: vSet }[TAB];
   $('#main').innerHTML = V();
   (AFTER[TAB] || (() => {}))();
 }
@@ -2029,7 +2045,7 @@ function vSet() {
     f('cTol', '余额允许误差（$）', c.ledTol, '') + f('cWeek', '一周从哪天开始（0=周日，1=周一）', c.weekStart, '') + f('cLoad', '打开时读取最近多少天', c.loadDays || 150, '') +
     '</div><div class="row"><button class="btn pri" id="cfgSave">保存规则</button></div></section>' +
     '<section class="panel"><header><h2>数据</h2><p>数据存在这个多维表格的“存档-…”和“余额台账”表里，打开这个多维表格的同事看到的是同一份。存档表是插件读写用的，不要手动改；余额台账可以直接在表格里填</p></header>' +
-    '<p class="small">已读取：打单 ' + counts.lab + ' 天·平台 · Wavelink ' + counts.wl + ' 天·仓 · 718 ' + counts.trk + ' 天 · 余额 ' + counts.led + ' 条 · 仓库发货记录 ' + counts.who + ' 天·仓 · 跟进备注 ' + counts.note + ' · 特殊情况 ' + counts.spec + '</p><p class="small muted">插件版本 2026-10-21e · 718 多天重复的单号 ' + (E.trkDup || 0) + ' 个（已按最新上传的为准）</p>' +
+    '<p class="small">已读取：打单 ' + counts.lab + ' 天·平台 · Wavelink ' + counts.wl + ' 天·仓 · 718 ' + counts.trk + ' 天 · 余额 ' + counts.led + ' 条 · 仓库发货记录 ' + counts.who + ' 天·仓 · 跟进备注 ' + counts.note + ' · 特殊情况 ' + counts.spec + '</p><p class="small muted">插件版本 2026-12-19c · 718 多天重复的单号 ' + (E.trkDup || 0) + ' 个（已按最新上传的为准）</p>' +
     '<div class="row"><label class="btn pri">导入数据包<input type="file" id="pkImp" accept=".json" hidden></label><button class="btn" id="pkExp">导出数据包（备份）</button><label class="small"><input type="checkbox" id="pkRep"> 导入时先清空表格里的数据</label></div>' +
     '<p class="small muted">导入默认是合并：同一天同一平台的数据用数据包里的覆盖，手动录入的余额不会被覆盖。第一次导入历史数据要几分钟，期间别关插件。</p>' +
     '<div class="row"><button class="btn" id="expAll">导出全部源数据（Excel）</button><button class="btn" id="reload">重新读取</button><button class="btn" id="syncNow">更新表格</button></div>' +
@@ -2060,6 +2076,7 @@ AFTER.set = function () {
     add('718', ['面单号', '发货时间', '物流商', '状态', '子状态', '最近轨迹', '上网时间', '签收时间', '停留天数', '备注'], M.trk.map((t) => [t.tr, t.send, t.carrier, t.st, t.sub, t.last, t.on, t.sign, t.stay, t.note]));
     add('仓库发货记录', ['仓库', '日期', 'SKU', '出库'], M.whOut.flatMap((r) => Object.entries(r.sku).map(([k, q]) => [r.wh, r.d, k, q])));
     add('余额台账', ['平台', '日期', '时间', '新增额度', '水单', '线下', '反弹', '退款', '手填预扣费', '期末手抄', '来源'], M.ledger.map((e) => [PN[e.p], e.d, e.time, e.credit, e.slip, e.offline, e.rebound, e.refund, e.prepay, e.close, e.src]));
+    add('大货在途', SHEETS.frt.fields.map((x) => x[0]), frRows().map((r) => SHEETS.frt.fields.map((x) => x[0] === '编号' ? r.key : r.v[x[0]])));
     add('跟进备注', ['面单号', '下一步', '已解决', '备注', '时间'], Object.entries(S.cache.note).map(([t, n]) => [t, n.action, n.solved ? '是' : '', n.remark, n.at]));
     add('特殊情况', ['面单号', '打单日', '平台', 'WO', '原因', '说明', '确认时间'], Object.entries(S.cache.spec).map(([t, s]) => [t, s.d, PN[s.p], s.wo, s.reason, s.remark, s.at]));
     const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
@@ -2076,6 +2093,10 @@ AFTER.set = function () {
 let SYNC = { running: false, again: false, last: null, err: null };
 const STAGE = { 3: '严重', 2: '预警', 1: '关注', 0: '观察' };
 const SHEETS = {
+  frt: { name: '大货在途', fields: [['编号', 'T'], ['类型', 'T'], ['承运商', 'T'], ['单号', 'T'], ['查询链接', 'T'], ['PO', 'T'], ['货物', 'T'], ['起点', 'T'], ['终点', 'T'], ['柜号', 'T'], ['提单号', 'T'], ['船名', 'T'], ['提货/开船日', 'T'], ['原ETA', 'T'], ['当前ETA', 'T'], ['阶段', 'T'], ['当前位置', 'T'], ['最新状态', 'T'], ['标红', 'T'], ['负责人', 'T'], ['最后更新', 'T'], ['更新人', 'T'], ['已完成', 'T']],
+    own: ['类型', '承运商', '单号', '查询链接', 'PO', '货物', '起点', '终点', '柜号', '提单号', '船名', '提货/开船日', '原ETA', '当前ETA', '阶段', '当前位置', '最新状态', '标红', '负责人', '最后更新', '更新人', '已完成'], stale: () => 'delete' },
+  frtLog: { name: '大货更新记录', fields: [['编号', 'T'], ['货运编号', 'T'], ['单号', 'T'], ['时间', 'T'], ['更新人', 'T'], ['动作', 'T'], ['阶段', 'T'], ['位置', 'T'], ['状态', 'T'], ['ETA', 'T'], ['异常', 'T'], ['来源', 'T'], ['备注', 'T']],
+    own: ['货运编号', '单号', '时间', '更新人', '动作', '阶段', '位置', '状态', 'ETA', '异常', '来源', '备注'], stale: () => 'delete' },
   off: { name: '未上线明细', fields: [['面单号', 'T'], ['发货日', 'T'], ['平台', 'T'], ['仓', 'T'], ['WO', 'T'], ['渠道', 'T'], ['SKU', 'T'], ['承运商', 'T'], ['718状态', 'T'], ['停留天数', 'N'], ['阶段', 'T'], ['作废面单', 'T'], ['查轨迹', 'T'], ['负责人', 'T'], ['处理结果', 'T']],
     own: ['发货日', '平台', '仓', 'WO', '渠道', 'SKU', '承运商', '718状态', '停留天数', '阶段', '作废面单', '查轨迹'] },
   onl: { name: '上线率汇总', fields: [['编号', 'T'], ['发货日', 'T'], ['平台', 'T'], ['仓', 'T'], ['总数', 'N'], ['已上线', 'N'], ['未上线', 'N'], ['上线率%', 'N'], ['未上线明细', 'L', '未上线明细']],
@@ -2159,11 +2180,242 @@ async function syncSheets(why) {
       const { out, calc } = sheetRows(); const res = [];
       for (const k of ['off', 'onl', 'day', 'sku', 'pr', 'exc']) { const r = await window.FS.syncSheet(SHEETS[k], out[k]); res.push(SHEETS[k].name + ' +' + r.add + '/改' + r.set + '/删' + r.del); }
       await window.FS.syncLedger(calc);
+      if (frList().length) { try { await window.FS.syncSheet(SHEETS.frt, frRows()); await window.FS.syncSheet(SHEETS.frtLog, frLogRows()); } catch (e) { console.warn('大货在途表同步失败', e); } }
       SYNC.last = nowStr(); SYNC.res = res;
     } while (SYNC.again);
     setStatus('ok', '多维表格已连接 · 表格已更新 ' + SYNC.last.slice(11, 16));
   } catch (e) { SYNC.err = e; setStatus('warn', '更新表格失败：' + (e.message || e) + '（可在“设置”里点“更新表格”重试）'); console.error(e); }
   SYNC.running = false;
+}
+
+// ---------------- 大货在途（LTL / FTL / OF / AF）----------------
+const FR_TYPES = ['LTL', 'FTL', 'OF', 'AF'];
+const FR_TNAME = { LTL: 'LTL 零担', FTL: 'FTL 整车', OF: 'OF 海运', AF: 'AF 空运' };
+const FR_STG = ['已提货', '运输中', '到港/到站', '清关', '派送/预约', '已签收/入仓'];
+const FR_DONE = '已签收/入仓';
+const frStages = (t) => (t === 'OF' || t === 'AF') ? FR_STG : FR_STG.filter((x) => x !== '清关');
+const FR_CGROUPS = [['快递 / 空运小包裹', ['FedEx', 'UPS', 'DHL', 'USPS']], ['LTL / FTL 卡车', ['XPO', 'Estes', 'ODFL', 'Saia', 'R+L', 'ABF', 'FedEx Freight', 'TForce Freight', 'Southeastern', 'AAA Cooper']], ['海运船公司', ['ONE', 'Maersk', 'COSCO', 'MSC', 'CMA CGM', 'Evergreen', 'Yang Ming', 'HMM', 'Matson']], ['货代', ['Flexport']]];
+const FR_CARRIERS = FR_CGROUPS.flatMap((g) => g[1]);
+const FR_OTHER = '其他（手填）';
+// 官网查询链接：按单号自动生成，不用手放
+const FR_TRACK = { FedEx: 'https://www.fedex.com/fedextrack/?trknbr=', UPS: 'https://www.ups.com/track?loc=en_US&tracknum=', USPS: 'https://tools.usps.com/go/TrackConfirmAction?tLabels=', DHL: 'https://www.dhl.com/us-en/home/tracking/tracking-express.html?submit=1&tracking-id=', XPO: 'https://ext-web.ltl-xpo.com/public-app/shipments?referenceNumber=' };
+const FR = { sel: null, adding: false, edit: false, f: 'all', delAsk: null };
+const frWho = () => { try { return localStorage.getItem('dz-who') || ''; } catch (e) { return ''; } };
+const frSetWho = (w) => { try { localStorage.setItem('dz-who', w); } catch (e) {} };
+const frDays = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
+const frMD = (d) => d ? d.slice(5).replace('-', '/') : '';
+const frList = () => Object.values(S.cache.frt || {});
+function frFlags(s) {
+  if (s.done) return [];
+  const out = [];
+  if (s.exc) out.push({ c: 'red', t: '异常：' + s.exc });
+  if (s.eta && s.eta < today) out.push({ c: 'red', t: '已过 ETA ' + frDays(s.eta, today) + ' 天' });
+  if (s.eta0 && s.eta && s.eta > s.eta0) out.push({ c: 'orange', t: 'ETA 推迟 ' + frDays(s.eta0, s.eta) + ' 天（原 ' + frMD(s.eta0) + '）' });
+  const last = (s.u || s.created || '').slice(0, 10);
+  if (last && frDays(last, today) > 3) out.push({ c: 'orange', t: frDays(last, today) + ' 天没更新' });
+  return out;
+}
+const frFlagged = () => frList().filter((s) => frFlags(s).length).length;
+function frGuess(raw) {
+  const r = String(raw || '').trim(); const o = {};
+  if (!r) return o;
+  if (/^https?:\/\//i.test(r)) {
+    o.link = r;
+    if (/flexport|marinetraffic|vesselfinder|vessel|imo[:=]/i.test(r)) o.type = 'OF';
+    const host = (r.match(/^https?:\/\/([^/]+)/i) || [])[1] || '';
+    const H = [[/flexport/i, '', 'OF'], [/fedex/i, 'FedEx', 'AF'], [/ups\.com/i, 'UPS', 'AF'], [/usps/i, 'USPS', 'AF'], [/dhl/i, 'DHL', 'AF'], [/(^|\.)xpo\.com$|ltl-xpo/i, 'XPO', 'LTL'], [/estes/i, 'Estes', 'LTL'], [/odfl/i, 'ODFL', 'LTL'], [/saia/i, 'Saia', 'LTL'], [/rlcarriers/i, 'R+L', 'LTL'], [/abf|arcb/i, 'ABF', 'LTL'], [/tforce/i, 'TForce Freight', 'LTL'], [/one-line|\bone\b/i, 'ONE', 'OF'], [/maersk/i, 'Maersk', 'OF'], [/cosco/i, 'COSCO', 'OF'], [/msc\./i, 'MSC', 'OF']];
+    for (const [re, c, t] of H) if (re.test(host)) { if (c) o.carrier = c; o.type = o.type || t; break; }
+    const m = r.match(/(?:referenceNumber|pro|proNumbers?|nums?|trknbr|tracknum|tLabels|tracking-id)=([\w-]+)/i); if (m) o.ref = m[1];
+    const v = r.match(/name:([a-z0-9-]+)/i); if (v && o.type === 'OF') o.vessel = v[1].replace(/-/g, ' ').toUpperCase();
+    return o;
+  }
+  const z = r.replace(/\s+/g, '');
+  if (/^1Z[0-9A-Z]{16}$/i.test(z)) { o.type = 'AF'; o.carrier = 'UPS'; o.ref = z.toUpperCase(); return o; }
+  if (/^(94|93|92|95|82)\d{18,20}$/.test(z)) { o.type = 'AF'; o.carrier = 'USPS'; o.ref = z; return o; }
+  if (/^\d{12}$/.test(z) || /^\d{15}$/.test(z) || /^(96|61)\d{18,20}$/.test(z)) { o.type = 'AF'; o.carrier = 'FedEx'; o.ref = z; return o; }
+  if (/^[A-Z]{4}\d{7}$/i.test(r)) { o.type = 'OF'; o.ctr = r.toUpperCase(); return o; }
+  if (/^\d{3}-?\d{8}$/.test(r)) { o.type = 'AF'; o.ref = r; return o; }
+  if (/^\d{3}-?\d{6,7}$/.test(r) || /^\d{9,10}$/.test(r)) { o.type = 'LTL'; o.ref = r; return o; }
+  o.ref = r; return o;
+}
+function frLink(s) {
+  if (s.link) return s.link;
+  const ref = String(s.ref || '').trim(); if (!ref) return '';
+  if (FR_TRACK[s.carrier]) return FR_TRACK[s.carrier] + encodeURIComponent(s.carrier === 'XPO' ? ref.replace(/\D/g, '') : ref.replace(/\s+/g, ''));
+  return 'https://t.17track.net/zh-cn#nums=' + encodeURIComponent(ref);
+}
+function frBar(s, w) {
+  const st = frStages(s.type); const i = st.indexOf(s.stage);
+  return '<span class="fbar">' + st.map((x, k) => '<i class="' + (k <= i ? 'on' : '') + '" style="width:' + (w || 16) + 'px"></i>').join('') + '</span>';
+}
+const frName = (s) => (s.carrier || '') + (s.vessel ? ' · 船 ' + s.vessel : '');
+const frRef = (s) => s.ref || s.ctr || s.bl || '';
+
+function vFrt() {
+  if (FR.sel && S.cache.frt[FR.sel]) return frDetail(S.cache.frt[FR.sel]);
+  FR.sel = null;
+  const all = frList(); const open = all.filter((s) => !s.done);
+  const wk = E.addDays(today, -7);
+  const doneWk = all.filter((s) => s.done && (s.doneAt || '') >= wk);
+  const by = (t) => open.filter((s) => s.type === t).length;
+  const flagged = open.filter((s) => frFlags(s).length);
+  let h = (window.FRT_ERR ? '<div class="banner warn">' + esc(window.FRT_ERR) + '。请让有「可管理」权限的人先打开一次插件，之后其他人就能正常用。其他页签不受影响。</div>' : '') + '<section class="panel"><header><div><h2>大货在途</h2><p>LTL · FTL · OF 海运 · AF 空运　|　第一阶段：运营手动更新，系统按 ETA 和更新时间自动标红</p></div><div class="row">' +
+    '<button class="btn" id="frExp">导出 CSV</button><button class="btn pri" id="frAdd">' + (FR.adding ? '收起' : '＋ 新增一票') + '</button></div></header>' +
+    (FR.adding ? frForm(null) : '') +
+    '<div class="kpis"><div class="kpi"><span class="k">在途总票数</span><span class="v">' + open.length + '</span></div>' +
+    FR_TYPES.map((t) => '<div class="kpi"><span class="k">' + FR_TNAME[t] + '</span><span class="v">' + by(t) + '</span></div>').join('') +
+    '<div class="kpi" style="background:' + (flagged.length ? 'var(--red-bg)' : 'var(--surface)') + '"><span class="k" style="color:' + (flagged.length ? 'var(--red)' : '') + '">需要关注</span><span class="v" style="color:' + (flagged.length ? 'var(--red)' : '') + '">' + flagged.length + '</span></div></div>';
+  h += '<div class="fstg">' + FR_STG.map((x, k) => {
+    const list = x === FR_DONE ? doneWk : open.filter((s) => s.stage === x);
+    const ty = [...new Set(list.map((s) => s.type))].join(' · ') || '—';
+    return '<div class="' + (x === FR_DONE ? 'ok' : list.length ? 'has' : '') + '"><span class="small">' + (k + 1) + ' ' + esc(x) + (x === '清关' ? '（OF/AF）' : x === FR_DONE ? '（近 7 天）' : '') + '</span><b class="num">' + list.length + '</b><span class="small">' + esc(ty) + '</span></div>';
+  }).join('') + '</div></section>';
+  if (flagged.length) {
+    h += '<section class="panel"><header><h3 style="color:var(--red)">需要关注</h3><p>只有这几种情况会标红：已过 ETA 还没到 · ETA 被推迟 · 超过 3 天没更新 · 标记了异常</p></header><div class="alerts">' +
+      flagged.map((s) => { const fl = frFlags(s); return '<div class="alert ' + fl[0].c + '"><span>' + fl.map((f) => chip(f.c, f.t)).join(' ') + '</span><span class="t">' + esc(s.type) + ' · ' + esc(frName(s)) + ' <span class="mono">' + esc(frRef(s)) + '</span></span><button class="go" data-frt="' + esc(s.id) + '">去更新 →</button>' +
+        '<span class="d">' + esc((s.from || '?') + ' → ' + (s.to || '?')) + (s.eta ? '　ETA ' + frMD(s.eta) : '') + '　当前：' + esc(s.stage || '') + (s.status ? ' · ' + esc(s.status) : '') + (s.loc ? ' · ' + esc(s.loc) : '') + '</span></div>'; }).join('') + '</div></section>';
+  }
+  const F = FR.f;
+  const rows = all.filter((s) => F === 'done' ? s.done : !s.done && (F === 'all' || (F === 'red' ? frFlags(s).length : s.type === F)))
+    .sort((a, b) => (frFlags(b).length - frFlags(a).length) || String(a.eta || '9').localeCompare(String(b.eta || '9')));
+  const fb = (k, t) => '<button aria-pressed="' + (F === k) + '" data-frf="' + k + '">' + t + '</button>';
+  h += '<section class="panel"><header><h3>全部在途</h3><div class="seg">' + fb('all', '全部 ' + open.length) + FR_TYPES.map((t) => fb(t, t + ' ' + by(t))).join('') + fb('red', '只看标红 ' + flagged.length) + fb('done', '已完成 ' + all.filter((s) => s.done).length) + '</div></header>' +
+    table(['类型', '承运商 / 单号', 'PO / 货物', '起点 → 终点', '阶段', '最新状态 / 位置', 'ETA', '最后更新'], rows.map((s) => {
+      const fl = frFlags(s); const red = fl.some((f) => f.c === 'red'); const og = !red && fl.length;
+      const bg = red ? ' style="background:var(--red-bg)"' : og ? ' style="background:var(--orange-bg)"' : '';
+      const c = (v, cls) => '<td' + (cls ? ' class="' + cls + '"' : '') + bg + '>' + v + '</td>';
+      return '<tr class="frrow" data-frt="' + esc(s.id) + '" style="cursor:pointer">' + c('<b style="color:var(--accent)">' + esc(s.type) + '</b>') +
+        c(esc(frName(s) || '—') + '<br><span class="mono small">' + esc(frRef(s) || (s.link ? '（链接）' : '')) + '</span>') +
+        c(esc(s.po || '—') + '<br><span class="small muted">' + esc(s.goods || '') + '</span>', 'wrap') +
+        c(esc(s.from || '?') + '<br>→ ' + esc(s.to || '?'), 'wrap') +
+        c(frBar(s) + '<br><span class="small">' + esc(s.stage || '') + '</span>') +
+        c(esc(s.status || '—') + '<br><span class="small muted">' + esc(s.loc || '') + '</span>', 'wrap') +
+        c(s.eta ? '<b class="num" style="color:' + (red && s.eta < today && !s.done ? 'var(--red)' : og ? 'var(--orange)' : 'inherit') + '">' + frMD(s.eta) + '</b>' + (s.eta < today && !s.done ? '<br><span class="small" style="color:var(--red)">逾期 ' + frDays(s.eta, today) + ' 天</span>' : '') : '—') +
+        c('<span class="small">' + esc((s.u || '').slice(5, 16)) + '<br>' + esc(s.uw || '') + '</span>') + '</tr>';
+    }), { empty: F === 'done' ? '还没有已完成的' : '还没有在途的货。点右上角「＋ 新增一票」开始录入。', h: 640 }) +
+    '<p class="small muted" style="margin:0">点任意一行进入详情、更新状态。飞书里的「大货在途」「大货更新记录」两张表会自动同步，只用来看；修改请在插件里改，在表格里改会被覆盖。</p></section>';
+  return h;
+}
+function frForm(s) {
+  const v = s || { stage: '已提货', owner: frWho() };
+  const i = (id, lab, val, ph, type, span) => '<label class="f"' + (span ? ' style="grid-column:span ' + span + '"' : '') + '>' + lab + '<input class="man wide" style="width:100%" id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" placeholder="' + esc(ph || '') + '"></label>';
+  const sel = (id, lab, opts, val) => '<label class="f">' + lab + '<select class="man wide" style="width:100%" id="' + id + '">' + opts.map((o) => '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>';
+  return '<div class="frform"><h3>' + (s ? '修改基本信息' : '新增一票') + ' <span class="small muted" style="font-weight:400">绿色格子手填。先粘贴单号 / PRO / AWB / 链接，系统猜类型和承运商，你再确认。</span></h3>' +
+    '<div class="fgrid">' + (s ? '' : i('fRaw', '单号 / PRO / AWB / 柜号 / 链接', '', '例如 358-628023 或 flexport 链接', 'text', 2)) +
+    sel('fType', '类型', FR_TYPES, v.type || 'LTL') +
+    (() => { const inList = !v.carrier || FR_CARRIERS.includes(v.carrier);
+      return '<label class="f">承运商<select class="man wide" style="width:100%" id="fCarSel"><option value="">— 选择 —</option>' + FR_CGROUPS.map((g) => '<optgroup label="' + esc(g[0]) + '">' + g[1].map((c) => '<option' + (c === v.carrier ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</optgroup>').join('') + '<option' + (inList ? '' : ' selected') + '>' + FR_OTHER + '</option></select></label>' +
+        '<label class="f" id="fCarOtherW"' + (inList ? ' hidden' : '') + '>其他承运商名称<input class="man wide" style="width:100%" id="fCarOther" value="' + esc(inList ? '' : v.carrier) + '"></label>'; })() +
+    i('fRef', 'PRO / 快递单号 / AWB', v.ref) + i('fLink', '查询链接（可空）', v.link, 'https://…', 'text', 2) + i('fVes', '船名（海运）', v.vessel) +
+    i('fCtr', '柜号（海运）', v.ctr, 'ABCU1234567') + i('fBl', '提单号 MBL（海运）', v.bl) +
+    i('fPo', 'PO 号', v.po) + i('fGoods', '货物（SKU × 数量 / 托数）', v.goods, '', 'text', 2) +
+    i('fFrom', '起点', v.from, '工厂 / 起运港') + i('fTo', '终点', v.to, 'FBA 仓 / 自有仓') +
+    i('fPick', '提货 / 开船日', v.pick, '', 'date') + i('fEta', s ? '当前 ETA' : '预计到达 ETA', v.eta, '', 'date') +
+    (s ? '' : sel('fStage', '当前阶段', FR_STG, v.stage)) + i('fOwner', '负责人', v.owner) +
+    '</div><div class="row"><button class="btn pri" id="fSave">' + (s ? '保存修改' : '添加到在途') + '</button>' + (s ? '<button class="btn" id="fCancel">取消</button>' : '') + '<span class="small muted" id="fHint"></span></div></div>';
+}
+function frDetail(s) {
+  const fl = frFlags(s); const st = frStages(s.type); const ci = st.indexOf(s.stage);
+  const lk = frLink(s);
+  let h = '<section class="panel"><div class="row" style="justify-content:space-between"><button class="go btn sm" id="frBack">← 返回大货在途</button>' +
+    (lk ? '<a href="' + esc(lk) + '" target="_blank" rel="noopener" class="small">去' + esc(s.link ? '链接' : FR_TRACK[s.carrier] ? ' ' + s.carrier + ' 官网' : ' 17track') + '查 ↗</a>' : '') + '</div>' +
+    '<div><div class="row">' + chip('blue', s.type) + fl.map((f) => chip(f.c, f.t)).join(' ') + (s.done ? chip('green', '已完成 ' + frMD(s.doneAt)) : '') + '</div>' +
+    '<h2 style="margin-top:6px;font-size:21px">' + esc(frName(s) || '—') + '　<span class="mono" style="font-weight:500">' + esc(frRef(s)) + '</span></h2>' +
+    '<p class="small" style="margin:2px 0 0;color:var(--ink-2)">' + esc((s.from || '?') + ' → ' + (s.to || '?')) + (s.pick ? '　·　提货/开船 ' + esc(s.pick) : '') + (s.eta ? '　·　ETA ' + esc(s.eta) : '') + (s.eta0 && s.eta0 !== s.eta ? '（原 ' + esc(s.eta0) + '）' : '') + '</p></div>' +
+    '<div class="fprog" style="grid-template-columns:repeat(' + st.length + ',minmax(0,1fr))">' + st.map((x, k) => '<div class="' + (k < ci ? 'on' : k === ci ? 'on cur' : '') + '"><i></i><span>' + esc(x) + (k === ci ? ' ← 当前' : '') + '</span></div>').join('') + '</div>' +
+    '<div class="finfo">' + [['PO', s.po], ['货物', s.goods], ['负责人', s.owner], ['当前位置', s.loc], ['最新状态', s.status]].concat(s.type === 'OF' ? [['柜号', s.ctr], ['提单号', s.bl], ['船名', s.vessel]] : []).map(([k, v]) => '<div><span class="small muted">' + k + '</span><div>' + (v ? esc(v) : '<span class="blank">—</span>') + '</div></div>').join('') + '</div>' +
+    '<div class="row"><button class="btn sm" id="frEdit">' + (FR.edit ? '收起' : '修改基本信息') + '</button><button class="btn sm" id="frDel" style="color:var(--red)">' + (FR.delAsk === s.id ? '再点一次确认删除' : '删除这票') + '</button></div>' +
+    (FR.edit ? frForm(s) : '') + '</section>';
+  const log = (s.log || []).slice().reverse();
+  h += '<div class="grid2" style="align-items:start"><section class="panel"><header><h3>更新记录</h3><p>每次更新留一条：谁、什么时候、查到了什么</p></header><div class="ftl">' +
+    (log.length ? log.map((x) => '<div><i class="' + (x.kind === '新增' ? 'b' : x.exc ? 'r' : '') + '"></i><span class="small muted">' + esc(x.at.slice(5, 16)) + ' · ' + esc(x.who || '—') + ' · ' + esc(x.kind) + (x.src ? ' · ' + esc(x.src) : '') + '</span><div>' +
+      esc([x.stage, x.status, x.loc, x.eta ? 'ETA ' + frMD(x.eta) : '', x.exc ? '异常：' + x.exc : ''].filter(Boolean).join(' · ')) + (x.note ? '<br><span style="color:var(--ink-2)">' + esc(x.note) + '</span>' : '') + '</div></div>').join('') : '<div class="empty">还没有记录</div>') + '</div></section>';
+  h += '<section class="panel" style="border:2px solid var(--manual-line)"><header><h3>更新这一票</h3><p>绿色格子手填</p></header><div class="fgrid" style="grid-template-columns:repeat(2,minmax(0,1fr))">' +
+    '<label class="f">当前阶段<select class="man wide" style="width:100%" id="uStage">' + st.map((x) => '<option' + (x === s.stage ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>' +
+    '<label class="f">新 ETA（不变就不用改）<input class="man wide" style="width:100%" id="uEta" type="date" value="' + esc(s.eta || '') + '"></label>' +
+    '<label class="f" style="grid-column:span 2">当前位置 / 所在站点<input class="man wide" style="width:100%" id="uLoc" value="' + esc(s.loc || '') + '" placeholder="例如：XPO Houston 站 / 洛杉矶港"></label>' +
+    '<label class="f" style="grid-column:span 2">最新状态<input class="man wide" style="width:100%" id="uStatus" value="' + esc(s.status || '') + '" placeholder="例如：In Transit / 已预约 12/23 送仓"></label>' +
+    '<label class="f">信息来源<select class="man wide" style="width:100%" id="uSrc"><option>承运商官网</option><option>电话 / 邮件</option><option>货代 / Broker</option><option>仓库反馈</option></select></label>' +
+    '<label class="f">更新人<input class="man wide" style="width:100%" id="uWho" value="' + esc(frWho()) + '"></label>' +
+    '<label class="f" style="grid-column:span 2">异常（破损 / 拒收 / 丢失 / 卡港，没有就空着；清空即解除）<input class="man wide" style="width:100%" id="uExc" value="' + esc(s.exc || '') + '"></label>' +
+    '<label class="f" style="grid-column:span 2">备注<input class="man wide" style="width:100%" id="uNote" placeholder="查到了什么、下一步谁跟进"></label>' +
+    '</div><div class="row"><button class="btn pri" id="uSave">保存更新</button><span class="small muted">保存后「最后更新」刷新；改了 ETA 会记一次推迟；选「' + FR_DONE + '」即完成。</span></div></section></div>';
+  return h;
+}
+function frRead(prefix, ids) { const o = {}; ids.forEach(([k, id]) => { const el = $('#' + prefix + id); if (el) o[k] = el.value.trim(); }); return o; }
+async function frPut(s) { await put('frt', s.id, s); render(); frSync(); }
+async function frSync() {
+  if (S.mode !== 'db' || !window.FS) return;
+  try { await window.FS.syncSheet(SHEETS.frt, frRows()); await window.FS.syncSheet(SHEETS.frtLog, frLogRows()); }
+  catch (e) { console.error(e); toast('飞书表格同步失败：' + (e.message || e)); }
+}
+AFTER.frt = function () {
+  const b = $('#frBack'); if (b) b.onclick = () => { FR.sel = null; FR.edit = false; FR.delAsk = null; render(); };
+  document.querySelectorAll('[data-frt]').forEach((el) => el.onclick = () => { FR.sel = el.dataset.frt; FR.edit = false; FR.delAsk = null; render(); window.scrollTo(0, 0); });
+  document.querySelectorAll('[data-frf]').forEach((el) => el.onclick = () => { FR.f = el.dataset.frf; render(); });
+  const a = $('#frAdd'); if (a) a.onclick = () => { FR.adding = !FR.adding; render(); };
+  const ex = $('#frExp'); if (ex) ex.onclick = () => saveFile('大货在途_' + today + '.csv', csvOf(SHEETS.frt.fields.map((x) => x[0]), frRows().map((r) => SHEETS.frt.fields.map((x) => x[0] === '编号' ? r.key : r.v[x[0]]))));
+  const raw = $('#fRaw');
+  if (raw) raw.oninput = () => {
+    const g = frGuess(raw.value); const set = (id, v) => { const el = $('#' + id); if (el && v) el.value = v; };
+    set('fType', g.type); if (g.carrier) { $('#fCarSel').value = g.carrier; $('#fCarOtherW').hidden = true; } set('fRef', g.ref); set('fLink', g.link); set('fCtr', g.ctr); set('fVes', g.vessel);
+    $('#fHint').textContent = g.type ? '识别为 ' + g.type + (g.carrier ? ' · ' + g.carrier : '') + '，请确认' : '';
+  };
+  const cs = $('#fCarSel'); if (cs) cs.onchange = () => { $('#fCarOtherW').hidden = cs.value !== FR_OTHER; };
+  const FIELDS = [['type', 'Type'], ['ref', 'Ref'], ['link', 'Link'], ['vessel', 'Ves'], ['ctr', 'Ctr'], ['bl', 'Bl'], ['po', 'Po'], ['goods', 'Goods'], ['from', 'From'], ['to', 'To'], ['pick', 'Pick'], ['eta', 'Eta'], ['stage', 'Stage'], ['owner', 'Owner']];
+  const sv = $('#fSave');
+  if (sv) sv.onclick = async () => {
+    const v = frRead('f', FIELDS); const csv = $('#fCarSel').value; v.carrier = csv === FR_OTHER ? ($('#fCarOther').value || '').trim() : csv; const old = FR.sel && FR.edit ? S.cache.frt[FR.sel] : null;
+    if (!v.ref && !v.link && !v.ctr && !v.bl && !v.vessel) { toast('至少填一个：单号、链接、柜号、提单号或船名'); return; }
+    if (v.type === 'OF' || v.type === 'AF') {} else if (v.stage === '清关') v.stage = '运输中';
+    const who = frWho(); const at = nowStr(); sv.disabled = true;
+    try {
+      if (old) {
+        const s = Object.assign({}, old, v); if (!frStages(s.type).includes(s.stage)) s.stage = '运输中';
+        if (v.eta && !old.eta0) s.eta0 = v.eta;
+        s.log = (old.log || []).concat([{ at, who, kind: '修改信息', note: '改了基本信息' }]); s.u = at; s.uw = who;
+        FR.edit = false; await frPut(s); toast('已保存');
+      } else {
+        const id = 'F' + Date.now().toString(36);
+        const s = Object.assign({ id, d: today, created: at, u: at, uw: who, eta0: v.eta || '', done: v.stage === FR_DONE, doneAt: v.stage === FR_DONE ? today : '' }, v);
+        s.log = [{ at, who, kind: '新增', stage: s.stage, eta: s.eta, note: '' }];
+        FR.adding = false; await frPut(s); toast('已添加');
+      }
+    } catch (e) { sv.disabled = false; toast('保存失败：' + (e.message || e)); }
+  };
+  const cc = $('#fCancel'); if (cc) cc.onclick = () => { FR.edit = false; render(); };
+  const ed = $('#frEdit'); if (ed) ed.onclick = () => { FR.edit = !FR.edit; render(); };
+  const dl = $('#frDel');
+  if (dl) dl.onclick = async () => {
+    if (FR.delAsk !== FR.sel) { FR.delAsk = FR.sel; render(); return; }
+    try { await del('frt', FR.sel); FR.sel = null; FR.delAsk = null; render(); frSync(); toast('已删除'); } catch (e) { toast('删除失败：' + (e.message || e)); }
+  };
+  const us = $('#uSave');
+  if (us) us.onclick = async () => {
+    const old = S.cache.frt[FR.sel]; if (!old) return;
+    const v = frRead('u', [['stage', 'Stage'], ['eta', 'Eta'], ['loc', 'Loc'], ['status', 'Status'], ['src', 'Src'], ['who', 'Who'], ['exc', 'Exc'], ['note', 'Note']]);
+    if (v.who) frSetWho(v.who);
+    const at = nowStr(); const s = Object.assign({}, old);
+    const ent = { at, who: v.who, kind: '更新', src: v.src, stage: v.stage, loc: v.loc, status: v.status, note: v.note };
+    if (v.eta && v.eta !== old.eta) { ent.eta = v.eta; if (old.eta && v.eta > old.eta) ent.kind = '更新 · ETA 推迟 ' + frDays(old.eta, v.eta) + ' 天'; if (!s.eta0) s.eta0 = v.eta; }
+    if (v.exc !== (old.exc || '')) ent.exc = v.exc || '（解除异常）';
+    Object.assign(s, { stage: v.stage, eta: v.eta || old.eta, loc: v.loc, status: v.status, exc: v.exc, u: at, uw: v.who });
+    s.done = v.stage === FR_DONE; s.doneAt = s.done ? (old.doneAt || today) : '';
+    if (s.done && !old.done) ent.kind = '签收 / 入仓';
+    s.log = (old.log || []).concat([ent]);
+    us.disabled = true;
+    try { await frPut(s); toast('已保存更新'); } catch (e) { us.disabled = false; toast('保存失败：' + (e.message || e)); }
+  };
+};
+function frRows() {
+  return frList().map((s) => ({ key: s.id, v: { '类型': s.type, '承运商': s.carrier, '单号': frRef(s), '查询链接': frLink(s), 'PO': s.po, '货物': s.goods, '起点': s.from, '终点': s.to,
+    '柜号': s.ctr, '提单号': s.bl, '船名': s.vessel, '提货/开船日': s.pick, '原ETA': s.eta0, '当前ETA': s.eta, '阶段': s.stage, '当前位置': s.loc, '最新状态': s.status,
+    '标红': frFlags(s).map((f) => f.t).join('；'), '负责人': s.owner, '最后更新': s.u, '更新人': s.uw, '已完成': s.done ? '是' : '' } }));
+}
+function frLogRows() {
+  const out = [];
+  frList().forEach((s) => (s.log || []).forEach((x, i) => out.push({ key: s.id + '#' + i, v: { '货运编号': s.id, '单号': frRef(s), '时间': x.at, '更新人': x.who, '动作': x.kind, '阶段': x.stage, '位置': x.loc, '状态': x.status, 'ETA': x.eta, '异常': x.exc, '来源': x.src, '备注': x.note } })));
+  return out;
 }
 
 // ---------------- boot ----------------
