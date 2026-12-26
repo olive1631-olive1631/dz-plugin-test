@@ -872,7 +872,23 @@ details>summary{cursor:pointer;color:var(--accent);font-size:12.5px}
     }
     return out;
   };
-  // Wavelink: {wh, wo, trs[], skus, ch, st, ot, sd}
+  // 亚马逊订单号统一成 3-7-7 带横杠；数字格式的 17 位数在 Excel 里末位已丢失，不能用，返回空
+  E.amz = function (v) {
+    if (v == null || typeof v === 'number') return '';
+    const m = /^(\d{3})-?(\d{7})-?(\d{7})(?!\d)/.exec(String(v).trim());
+    return m ? m[1] + '-' + m[2] + '-' + m[3] : '';
+  };
+  // 面单号 -> WO / 亚马逊订单号，最新的在前，最多 max 行；amz 为 null 表示旧存档没读过这一列，跳过
+  E.mapRows = function (wl, max) {
+    const m = new Map();
+    for (const w of wl.filter((x) => x.amz != null && x.trs.length).sort((a, b) => (a.ot < b.ot ? 1 : a.ot > b.ot ? -1 : 0))) for (const t of w.trs) {
+      let o = m.get(t); if (!o) { if (m.size >= max) continue; m.set(t, o = { wo: [], amz: [], d: E.day(w.ot), wh: w.wh }); }
+      if (!o.wo.includes(w.wo)) o.wo.push(w.wo);
+      if (w.amz && !o.amz.includes(w.amz)) o.amz.push(w.amz);
+    }
+    return [...m].map(([t, o]) => ({ key: t, v: { 'WO': o.wo.join(', '), '亚马逊订单号': o.amz.join(', '), '下单日': o.d, '仓': o.wh } }));
+  };
+  // Wavelink: {wh, wo, trs[], skus, ch, st, ot, sd, pick, amz}
   E.parse.WL = function (sheets) {
     const out = [];
     for (const s of sheets) {
@@ -881,7 +897,8 @@ details>summary{cursor:pointer;color:var(--accent);font-size:12.5px}
       for (const r of s.rows.slice(hi + 1)) {
         const wo = E.clean(r[c('订单号')]); if (!wo) continue;
         out.push({ wh: E.clean(r[c('仓库名称')]) || '?', wo, trs: splitTr(r[c('派送单号')]), skus: E.clean(r[c('SKU')]),
-          ch: E.clean(r[c('物流渠道名称')]), st: E.clean(r[c('订单状态')]), ot: E.dt(r[c('下单时间')]), sd: E.dt(r[c('发货时间')]), pick: c('提取时间') >= 0 ? E.dt(r[c('提取时间')]) : '' });
+          ch: E.clean(r[c('物流渠道名称')]), st: E.clean(r[c('订单状态')]), ot: E.dt(r[c('下单时间')]), sd: E.dt(r[c('发货时间')]), pick: c('提取时间') >= 0 ? E.dt(r[c('提取时间')]) : '',
+          amz: E.amz(r[c('平台订单号')]) || E.amz(r[c('客户参考号')]) });
       }
     }
     return out;
@@ -950,8 +967,8 @@ details>summary{cursor:pointer;color:var(--accent);font-size:12.5px}
   // ---------- storage row codecs ----------
   E.labToRow = (l) => [l.wo, l.trs.join(','), l.dt, l.amt, l.n, l.sku || '', l.ch || '', l.wt == null ? '' : l.wt, l.v, l.st || ''];
   E.rowToLab = (p, r) => mkLabel({ p, wo: r[0], trs: r[1] ? r[1].split(',') : [], dt: r[2], amt: r[3], n: r[4], sku: r[5], ch: r[6], wt: r[7] === '' ? null : r[7], v: r[8], st: r[9] });
-  E.wlToRow = (w) => [w.wo, w.trs.join(','), w.skus, w.ch, w.st, w.ot, w.sd, w.pick || ''];
-  E.rowToWl = (wh, r) => ({ wh, wo: r[0], trs: r[1] ? r[1].split(',') : [], skus: r[2], ch: r[3], st: r[4], ot: r[5], sd: r[6], pick: r[7] || '' });
+  E.wlToRow = (w) => [w.wo, w.trs.join(','), w.skus, w.ch, w.st, w.ot, w.sd, w.pick || '', w.amz == null ? null : w.amz];
+  E.rowToWl = (wh, r) => ({ wh, wo: r[0], trs: r[1] ? r[1].split(',') : [], skus: r[2], ch: r[3], st: r[4], ot: r[5], sd: r[6], pick: r[7] || '', amz: r[8] == null ? null : r[8] });
   E.tToRow = (t) => [t.tr, t.send, t.carrier, t.st, t.sub, t.last, t.on, t.sign, t.stay == null ? '' : t.stay, t.note];
   // 同一个单号可能存在多天的 718 存档里（718 上线后会把“发货时间”改成上网日），只保留最新上传的那条；旧数据没有上传时间，以最近轨迹时间较晚的为准
   E.dedupT = function (arr) {
@@ -992,6 +1009,7 @@ details>summary{cursor:pointer;color:var(--accent);font-size:12.5px}
         if (old && !r[1] && old[1]) r[1] = old[1];   // keep known tracking if new report lacks it
         if (old && !r[6] && old[6]) r[6] = old[6];
         if (old && !r[7] && old[7]) r[7] = old[7];
+        if (old && !r[8] && old[8]) r[8] = old[8];
         m.set(w.wo, r);
       }
       docs.push({ col: 'wl', id: id.replace(/[^A-Za-z0-9_\-.~:@+]/g, '-'), data: { wh, d, u: nowIso, rows: [...m.values()] } });
@@ -1675,6 +1693,7 @@ async function savePending() {
     const ud = today; const oldU = S.cache.upl[ud];
     const u = { d: ud, items: ((oldU && oldU.items) || []).concat([{ at, files: P.info.map((x) => ({ name: x.name, kind: x.kind, label: x.label, n: x.n })) }]).slice(-40) };
     try { await put('upl', ud, u); } catch (e) { console.warn('上传记录写入失败', e); }
+    if (P.wl.length) MAP_DIRTY = true;
     PENDING = null; rebuild();
     const ld = P.labels.map((l) => l.d).filter(Boolean).sort().pop(); if (ld) D = ld; computeAlerts();
     toast('已保存 ' + todo.length + ' 份数据'); render(); syncSheets('upload');
@@ -2045,7 +2064,7 @@ function vSet() {
     f('cTol', '余额允许误差（$）', c.ledTol, '') + f('cWeek', '一周从哪天开始（0=周日，1=周一）', c.weekStart, '') + f('cLoad', '打开时读取最近多少天', c.loadDays || 150, '') +
     '</div><div class="row"><button class="btn pri" id="cfgSave">保存规则</button></div></section>' +
     '<section class="panel"><header><h2>数据</h2><p>数据存在这个多维表格的“存档-…”和“余额台账”表里，打开这个多维表格的同事看到的是同一份。存档表是插件读写用的，不要手动改；余额台账可以直接在表格里填</p></header>' +
-    '<p class="small">已读取：打单 ' + counts.lab + ' 天·平台 · Wavelink ' + counts.wl + ' 天·仓 · 718 ' + counts.trk + ' 天 · 余额 ' + counts.led + ' 条 · 仓库发货记录 ' + counts.who + ' 天·仓 · 跟进备注 ' + counts.note + ' · 特殊情况 ' + counts.spec + '</p><p class="small muted">插件版本 2026-12-19c · 718 多天重复的单号 ' + (E.trkDup || 0) + ' 个（已按最新上传的为准）</p>' +
+    '<p class="small">已读取：打单 ' + counts.lab + ' 天·平台 · Wavelink ' + counts.wl + ' 天·仓 · 718 ' + counts.trk + ' 天 · 余额 ' + counts.led + ' 条 · 仓库发货记录 ' + counts.who + ' 天·仓 · 跟进备注 ' + counts.note + ' · 特殊情况 ' + counts.spec + '</p><p class="small muted">插件版本 2026-12-25a · 718 多天重复的单号 ' + (E.trkDup || 0) + ' 个（已按最新上传的为准）</p>' +
     '<div class="row"><label class="btn pri">导入数据包<input type="file" id="pkImp" accept=".json" hidden></label><button class="btn" id="pkExp">导出数据包（备份）</button><label class="small"><input type="checkbox" id="pkRep"> 导入时先清空表格里的数据</label></div>' +
     '<p class="small muted">导入默认是合并：同一天同一平台的数据用数据包里的覆盖，手动录入的余额不会被覆盖。第一次导入历史数据要几分钟，期间别关插件。</p>' +
     '<div class="row"><button class="btn" id="expAll">导出全部源数据（Excel）</button><button class="btn" id="reload">重新读取</button><button class="btn" id="syncNow">更新表格</button></div>' +
@@ -2107,6 +2126,8 @@ const SHEETS = {
     own: ['日期', '仓', 'SKU', '已交运', '已发货', '差值', '说明'], stale: () => 'delete' },
   pr: { name: '面单均价', fields: [['编号', 'T'], ['周', 'T'], ['SKU', 'T'], ['平台', 'T'], ['包裹数', 'N'], ['金额', 'N'], ['均价', 'N']],
     own: ['周', 'SKU', '平台', '包裹数', '金额', '均价'], stale: () => 'delete' },
+  map: { name: '订单号对照', fields: [['面单号', 'T'], ['WO', 'T'], ['亚马逊订单号', 'T'], ['下单日', 'T'], ['仓', 'T']],
+    own: ['WO', '亚马逊订单号', '下单日', '仓'] },
   exc: { name: '异常单', fields: [['编号', 'T'], ['发现日', 'T'], ['类型', 'T'], ['平台', 'T'], ['仓', 'T'], ['WO', 'T'], ['单号', 'T'], ['SKU', 'T'], ['说明', 'T'], ['负责人', 'T'], ['状态', 'T'], ['处理备注', 'T']],
     own: ['发现日', '类型', '平台', '仓', 'WO', '单号', 'SKU', '说明'], onNew: { '状态': '待处理' } }
 };
@@ -2169,7 +2190,17 @@ function sheetRows() {
   SHEETS.exc.stale = (vals) => (vals['发现日'] || '') < f14 ? null : (vals['状态'] === '待处理' && !vals['负责人'] && !vals['处理备注'] ? { '状态': '已自动消除' } : null);
   return { out, calc };
 }
+// 订单号对照：只在上传了 Wavelink、导入数据包或手动更新时写。飞书免费版单表最多 2 万行（要先领取），所以只留最新 1.8 万张面单
+const MAP_MAX = 18000; let MAP_DIRTY = false;
+async function syncMap() {
+  const rows = E.mapRows(M.wl, MAP_MAX); if (!rows.length) return '';
+  const oldest = rows.length >= MAP_MAX ? rows[rows.length - 1].v['下单日'] : '';
+  SHEETS.map.stale = (vals) => (oldest && (vals['下单日'] || '') < oldest ? 'delete' : null);
+  const r = await window.FS.syncSheet(SHEETS.map, rows);
+  return SHEETS.map.name + ' +' + r.add + '/改' + r.set + '/删' + r.del;
+}
 async function syncSheets(why) {
+  if (why === 'manual' || why === 'import') MAP_DIRTY = true;
   if (S.mode !== 'db' || !window.FS) return;
   if (SYNC.running) { SYNC.again = true; return; }
   SYNC.running = true; SYNC.err = null;
@@ -2181,6 +2212,11 @@ async function syncSheets(why) {
       for (const k of ['off', 'onl', 'day', 'sku', 'pr', 'exc']) { const r = await window.FS.syncSheet(SHEETS[k], out[k]); res.push(SHEETS[k].name + ' +' + r.add + '/改' + r.set + '/删' + r.del); }
       await window.FS.syncLedger(calc);
       if (frList().length) { try { await window.FS.syncSheet(SHEETS.frt, frRows()); await window.FS.syncSheet(SHEETS.frtLog, frLogRows()); } catch (e) { console.warn('大货在途表同步失败', e); } }
+      if (MAP_DIRTY) {
+        MAP_DIRTY = false; setStatus('warn', '正在更新订单号对照，别关插件…');
+        try { const t = await syncMap(); if (t) res.push(t); }
+        catch (e) { MAP_DIRTY = true; console.error(e); res.push('订单号对照没写完：' + (e.message || e)); toast('「订单号对照」没写完，可能是表的行数到上限了：在飞书这张表右侧菜单领取行数后，到“设置”点“更新表格”'); }
+      }
       SYNC.last = nowStr(); SYNC.res = res;
     } while (SYNC.again);
     setStatus('ok', '多维表格已连接 · 表格已更新 ' + SYNC.last.slice(11, 16));
